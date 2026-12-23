@@ -1,6 +1,6 @@
 from typing import Any
 
-from fastapi import APIRouter, Body, Request
+from fastapi import APIRouter, Body, HTTPException, Request
 from app.exceptions import CustomExceptionA, CustomExceptionB
 from app.logging_config import log_echo
 
@@ -24,6 +24,11 @@ async def trigger_b(item_id: int):
 @router.get("/boom")
 async def boom():
     raise RuntimeError("Unexpected internal error")
+
+
+@router.get("/http")
+async def trigger_http_error():
+    raise HTTPException(status_code=403, detail="Access denied")
 
 
 @router.post("/echo")

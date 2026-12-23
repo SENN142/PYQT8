@@ -1,6 +1,7 @@
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.exceptions import CustomExceptionA, CustomExceptionB
 from app.logging_config import log_error
@@ -60,4 +61,18 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         status_code=422,
         content=problem.model_dump(),
         media_type="application/problem+json",
+    )
+
+
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    await log_error(request, exc, exc.status_code)
+    return JSONResponse(
+        status_code=exc.status_code,
+        headers=exc.headers,
+        content=ErrorResponse(
+            status_code=exc.status_code,
+            error_type="HTTPException",
+            message=exc.detail if isinstance(exc.detail, str) else "HTTP error",
+            details=None if isinstance(exc.detail, str) else exc.detail,
+        ).model_dump(),
     )
