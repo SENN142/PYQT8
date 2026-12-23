@@ -8,10 +8,12 @@ from app.handlers import (
     validation_exception_handler,
 )
 from app.logging_config import RequestBodyCaptureMiddleware
+from app.middleware import RequestIDMiddleware
 
 app = FastAPI(title=settings.app_name)
 
 app.add_middleware(RequestBodyCaptureMiddleware)
+app.add_middleware(RequestIDMiddleware)
 app.add_exception_handler(CustomExceptionA, custom_exception_a_handler)
 app.add_exception_handler(CustomExceptionB, custom_exception_b_handler)
 app.add_exception_handler(Exception, global_exception_handler)

@@ -116,13 +116,16 @@ async def request_context(request: Request, request_id: str | None = None) -> di
     body = None
     if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
         body = await get_request_body(request)
+    headers = mask_headers(dict(request.headers))
+    if "x-request-id" in headers:
+        headers["x-request-id"] = request_id
     return {
         "request_id": request_id,
         "method": request.method,
         "path": request.url.path,
         "client_host": request.client.host if request.client else None,
         "client_port": request.client.port if request.client else None,
-        "headers": mask_headers(dict(request.headers)),
+        "headers": headers,
         "query_params": mask_sensitive_data(dict(request.query_params)),
         "path_params": mask_sensitive_data(dict(request.path_params)),
         "cookies": {key: "***" for key in request.cookies},
@@ -136,7 +139,8 @@ async def log_error(request: Request, exc: Exception, status_code: int,
     try:
         context = await request_context(request, request_id)
     except Exception:
-        context = {"method": request.method, "path": request.url.path}
+        context = {"request_id": getattr(request.state, "request_id", None),
+                   "method": request.method, "path": request.url.path}
     # Avoid exposing arbitrary exception messages and validation inputs in logs.
     safe_message = str(exc) if isinstance(exc, (CustomExceptionA, CustomExceptionB)) else "Request failed"
     bound = logger.bind(

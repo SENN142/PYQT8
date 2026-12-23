@@ -33,8 +33,10 @@ async def custom_exception_b_handler(request: Request, exc: CustomExceptionB):
 
 async def global_exception_handler(request: Request, exc: Exception):
     await log_error(request, exc, 500)
+    request_id = getattr(request.state, "request_id", None)
     return JSONResponse(
         status_code=500,
+        headers={"X-Request-ID": request_id} if request_id else None,
         content=ErrorResponse(
             status_code=500,
             error_type="InternalServerError",
