@@ -1,5 +1,6 @@
 from typing import Any
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
+import string
 
 
 class ErrorResponse(BaseModel):
@@ -15,6 +16,15 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=16)
     phone: str | None = "Unknown"
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        if not any(char.isdigit() for char in value):
+            raise ValueError("Password must contain a digit")
+        if not any(char in string.punctuation for char in value):
+            raise ValueError("Password must contain a special character")
+        return value
 
 
 class ValidationErrorDetail(BaseModel):
