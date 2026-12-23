@@ -2,10 +2,12 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from app.exceptions import CustomExceptionA, CustomExceptionB
+from app.logging_config import log_error
 from app.schemas import ErrorResponse
 
 
 async def custom_exception_a_handler(request: Request, exc: CustomExceptionA):
+    await log_error(request, exc, exc.status_code)
     return JSONResponse(
         status_code=exc.status_code,
         content=ErrorResponse(
@@ -17,11 +19,24 @@ async def custom_exception_a_handler(request: Request, exc: CustomExceptionA):
 
 
 async def custom_exception_b_handler(request: Request, exc: CustomExceptionB):
+    await log_error(request, exc, exc.status_code)
     return JSONResponse(
         status_code=exc.status_code,
         content=ErrorResponse(
             status_code=exc.status_code,
             error_type="CustomBError",
             message=exc.message,
+        ).model_dump(),
+    )
+
+
+async def global_exception_handler(request: Request, exc: Exception):
+    await log_error(request, exc, 500)
+    return JSONResponse(
+        status_code=500,
+        content=ErrorResponse(
+            status_code=500,
+            error_type="InternalServerError",
+            message="Internal Server Error",
         ).model_dump(),
     )
