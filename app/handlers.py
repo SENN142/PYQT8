@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 
 from app.exceptions import CustomExceptionA, CustomExceptionB
 from app.logging_config import log_error
-from app.schemas import ErrorResponse
+from app.schemas import ErrorResponse, ProblemDetails, ValidationErrorDetail
 
 
 async def custom_exception_a_handler(request: Request, exc: CustomExceptionA):
@@ -46,19 +46,16 @@ async def global_exception_handler(request: Request, exc: Exception):
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     await log_error(request, exc, 422)
     errors = [
-        {
-            "field": ".".join(str(loc) for loc in error["loc"]),
-            "message": error["msg"],
-            "type": error["type"],
-        }
+        ValidationErrorDetail(
+            field=".".join(str(loc) for loc in error["loc"]),
+            message=error["msg"],
+            code=error["type"],
+        )
         for error in exc.errors()
     ]
+    problem = ProblemDetails(instance=request.url.path, errors=errors or None)
     return JSONResponse(
         status_code=422,
-        content=ErrorResponse(
-            status_code=422,
-            error_type="ValidationError",
-            message="Request validation failed",
-            details=errors,
-        ).model_dump(),
+        content=problem.model_dump(),
+        media_type="application/problem+json",
     )
