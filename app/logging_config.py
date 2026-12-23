@@ -1,6 +1,8 @@
 import json
+import os
 import sys
 import uuid
+from datetime import datetime
 from typing import Any
 
 from fastapi import Request
@@ -20,6 +22,19 @@ SENSITIVE_BODY_FIELDS = {
     "secret", "api_key", "client_secret", "authorization", "cookie",
 }
 BODY_LIMIT = 2048
+MAX_LOG_BYTES = 10_000_000
+
+
+def rotate_daily_or_size(message, file) -> bool:
+    """Rotate at a new calendar day or before the next record exceeds 10 MB."""
+    file.flush()
+    stat = os.fstat(file.fileno())
+    if stat.st_size == 0:
+        return False
+    now = message.record["time"]
+    previous_day = datetime.fromtimestamp(stat.st_mtime, tz=now.tzinfo).date()
+    next_size = stat.st_size + len(str(message).encode("utf-8"))
+    return previous_day < now.date() or next_size > MAX_LOG_BYTES
 
 
 def mask_sensitive_data(data: Any, mask: str = "***") -> Any:
@@ -82,12 +97,13 @@ def setup_logging():
     )
     logger.add(
         settings.log_file,
-        rotation="1 day",
+        rotation=rotate_daily_or_size,
         retention="7 days",
         compression="gz",
         serialize=True,
         level=settings.log_level,
         enqueue=True,
+        encoding="utf-8",
         backtrace=False,
         diagnose=False,
     )
